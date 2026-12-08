@@ -1,0 +1,298 @@
+import React, { useState, useEffect } from 'react';
+import { 
+  FileText, 
+  Award, 
+  Bell, 
+  Building2, 
+  Key, 
+  Settings, 
+  Calendar, 
+  Save, 
+  Download, 
+  Upload, 
+  GraduationCap, 
+  UserCheck 
+} from 'lucide-react';
+import { collection, addDoc, getDocs } from 'firebase/firestore';
+import { db } from './firebase';
+
+export default function App() {
+  const [activeTab, setActiveTab] = useState('result');
+  const [students, setStudents] = useState([
+    { id: '1', roll: '01', name: 'আব্দুল্লাহ আল মামুন', studentId: 'Class_1_ID_001', section: 'ক শাখা', banglaCont: 0, banglaSum: 0, engCont: 0, engSum: 0, mathCont: 0, mathSum: 0 },
+    { id: '2', roll: '02', name: 'আশিক রহমান', studentId: 'Class_1_ID_002', section: 'ক শাখা', banglaCont: 0, banglaSum: 0, engCont: 0, engSum: 0, mathCont: 0, mathSum: 0 },
+    { id: '3', roll: '03', name: 'ফাতেমা আক্তার', studentId: 'Class_1_ID_003', section: 'ক শাখা', banglaCont: 0, banglaSum: 0, engCont: 0, engSum: 0, mathCont: 0, mathSum: 0 },
+  ]);
+
+  // ফায়ারবেসে মার্কস সেভ করার ফাংশন
+  const handleSaveData = async () => {
+    try {
+      for (const student of students) {
+        await addDoc(collection(db, "exam_results"), student);
+      }
+      alert('ফলাফল সফলভাবে ফায়ারবেসে সেভ হয়েছে!');
+    } catch (e) {
+      console.error("Error adding document: ", e);
+      alert('ডাটা সেভ করতে সমস্যা হয়েছে। Firebase Config যাচাই করুন।');
+    }
+  };
+
+  const handleInputChange = (id, field, value) => {
+    const val = parseInt(value) || 0;
+    setStudents(students.map(std => std.id === id ? { ...std, [field]: val } : std));
+  };
+
+  return (
+    <div className="flex h-screen bg-gray-100 font-sans">
+      {/* বাম পাশের সাইডবার (Sidebar) */}
+      <div className="w-64 bg-[#0d131f] text-gray-300 flex flex-col justify-between p-4 shadow-xl">
+        <div>
+          {/* লোগো ও টাইটেল */}
+          <div className="flex items-center gap-3 p-3 mb-6 border-b border-gray-800">
+            <GraduationCap className="w-8 h-8 text-blue-400" />
+            <div>
+              <h1 className="font-bold text-white text-lg leading-tight">GPS Exam</h1>
+              <span className="text-xs text-gray-400">Management System</span>
+            </div>
+          </div>
+
+          {/* নেভিগেশন মেনু */}
+          <nav className="space-y-2">
+            <button 
+              onClick={() => setActiveTab('admit')} 
+              className={`w-full flex items-center gap-3 px-4 py-3 rounded-xl transition ${activeTab === 'admit' ? 'bg-blue-600 text-white font-semibold' : 'hover:bg-gray-800'}`}
+            >
+              <UserCheck className="w-5 h-5" />
+              <span>প্রবেশ পত্র ও সিট প্ল্যান</span>
+            </button>
+
+            <button 
+              onClick={() => setActiveTab('result')} 
+              className={`w-full flex items-center gap-3 px-4 py-3 rounded-xl transition ${activeTab === 'result' ? 'bg-[#1a2332] text-white font-semibold border-l-4 border-blue-500' : 'hover:bg-gray-800'}`}
+            >
+              <Award className="w-5 h-5 text-blue-400" />
+              <span>ফলাফল ব্যবস্থাপনা</span>
+            </button>
+
+            <button 
+              onClick={() => setActiveTab('certificate')} 
+              className={`w-full flex items-center gap-3 px-4 py-3 rounded-xl transition ${activeTab === 'certificate' ? 'bg-blue-600 text-white font-semibold' : 'hover:bg-gray-800'}`}
+            >
+              <FileText className="w-5 h-5" />
+              <span>সার্টিফিকেট</span>
+            </button>
+
+            <button 
+              onClick={() => setActiveTab('notice')} 
+              className={`w-full flex items-center gap-3 px-4 py-3 rounded-xl transition ${activeTab === 'notice' ? 'bg-blue-600 text-white font-semibold' : 'hover:bg-gray-800'}`}
+            >
+              <div className="relative">
+                <Bell className="w-5 h-5" />
+                <span className="absolute -top-1 -right-1 bg-red-500 text-white text-[10px] w-4 h-4 rounded-full flex items-center justify-center">3</span>
+              </div>
+              <span>নোটিশ বোর্ড</span>
+            </button>
+
+            <button 
+              onClick={() => setActiveTab('school_info')} 
+              className={`w-full flex items-center gap-3 px-4 py-3 rounded-xl transition ${activeTab === 'school_info' ? 'bg-blue-600 text-white font-semibold' : 'hover:bg-gray-800'}`}
+            >
+              <Building2 className="w-5 h-5" />
+              <span>স্কুল তথ্য</span>
+            </button>
+          </nav>
+        </div>
+
+        {/* সাইডবার বটম বাটন */}
+        <div className="space-y-2 border-t border-gray-800 pt-4">
+          <button className="w-full flex items-center gap-2 px-3 py-2 text-sm bg-gray-800 hover:bg-gray-700 rounded-lg text-gray-300">
+            <Download className="w-4 h-4" /> এক্সপোর্ট
+          </button>
+          <button className="w-full flex items-center gap-2 px-3 py-2 text-sm bg-gray-800 hover:bg-gray-700 rounded-lg text-gray-300">
+            <Upload className="w-4 h-4" /> ইমপোর্ট
+          </button>
+        </div>
+      </div>
+
+      {/* প্রধান কন্টেন্ট এরিয়া (Main Area) */}
+      <div className="flex-1 flex flex-col overflow-y-auto">
+        {/* টপ হেডার (Header) */}
+        <header className="bg-white px-8 py-4 border-b flex justify-between items-center shadow-sm">
+          <div>
+            <h1 className="text-2xl font-bold text-gray-800">
+              {activeTab === 'result' && 'ফলাফল ব্যবস্থাপনা'}
+              {activeTab === 'admit' && 'প্রবেশ পত্র ও সিট প্ল্যান'}
+              {activeTab === 'certificate' && 'সার্টিফিকেট ব্যবস্থাপনা'}
+              {activeTab === 'notice' && 'নোটিশ বোর্ড'}
+              {activeTab === 'school_info' && 'স্কুল প্রোফাইল ও তথ্য'}
+            </h1>
+            <p className="text-xs text-gray-500 mt-1">
+              কলাবাড়িয়া সরকারি প্রাথমিক বিদ্যালয় • 994090409201 | রবিবার, ৪ অক্টোবর, ২০২৬
+            </p>
+          </div>
+
+          <div className="flex items-center gap-3">
+            <button className="p-2 bg-gray-100 rounded-full hover:bg-gray-200 text-gray-700">
+              <Key className="w-4 h-4" />
+            </button>
+            <button className="flex items-center gap-2 px-4 py-2 bg-[#0d131f] text-white text-sm rounded-lg hover:bg-gray-800">
+              <Settings className="w-4 h-4" />
+              স্কুল সেটিংস
+            </button>
+            <div className="flex items-center gap-1 px-3 py-1.5 bg-yellow-50 text-yellow-800 text-xs font-semibold rounded-lg border border-yellow-200">
+              <Calendar className="w-4 h-4 text-yellow-600" />
+              আজকের তারিখ: রবিবার, ৪ অক্টোবর
+            </div>
+            <span className="bg-red-500 text-white text-xs font-bold px-2 py-1 rounded">DEMO VERSION</span>
+          </div>
+        </header>
+
+        {/* পেজ কন্টেন্ট ডেলিভারি */}
+        <main className="p-8 flex-1">
+          {activeTab === 'result' && (
+            <div className="bg-white rounded-xl shadow border p-6">
+              {/* সাব-হেডার ইনফো */}
+              <div className="flex justify-between items-center pb-4 mb-4 border-b">
+                <div className="font-bold text-gray-700">
+                  ১ম • সকল শাখা • 2026 • মডেল টেস্ট • ৩ জন
+                </div>
+                <div className="text-xs text-gray-500">
+                  বিষয়: বাংলা, ইংরেজি, গণিত, বিজ্ঞান, সমাজ
+                </div>
+              </div>
+
+              {/* ডাইনামিক টেবিল */}
+              <div className="overflow-x-auto">
+                <table className="w-full text-center border-collapse">
+                  <thead>
+                    <tr className="bg-[#0d131f] text-white text-xs">
+                      <th className="p-3 border">রোল</th>
+                      <th className="p-3 border">নাম</th>
+                      <th className="p-3 border">শাখা</th>
+                      <th className="p-3 border" colSpan="3">বাংলা<br/><span className="text-[10px] text-gray-300">ধারাবাহিক ৫০ | সামষ্টিক ৫০ | মোট ১০০</span></th>
+                      <th className="p-3 border" colSpan="3">ইংরেজি<br/><span className="text-[10px] text-gray-300">ধারাবাহিক ৫০ | সামষ্টিক ৫০ | মোট ১০০</span></th>
+                      <th className="p-3 border" colSpan="3">গণিত<br/><span className="text-[10px] text-gray-300">ধারাবাহিক ৫০ | সামষ্টিক ৫০ | মোট ১০০</span></th>
+                    </tr>
+                    <tr className="bg-gray-50 text-xs text-gray-600 font-semibold border-b">
+                      <th colSpan="3"></th>
+                      <th className="p-2 border">ধারাবাহিক</th>
+                      <th className="p-2 border">সামষ্টিক</th>
+                      <th className="p-2 border">মোট</th>
+                      <th className="p-2 border">ধারাবাহিক</th>
+                      <th className="p-2 border">সামষ্টিক</th>
+                      <th className="p-2 border">মোট</th>
+                      <th className="p-2 border">ধারাবাহিক</th>
+                      <th className="p-2 border">সামষ্টিক</th>
+                      <th className="p-2 border">মোট</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {students.map((student) => {
+                      const banglaTotal = student.banglaCont + student.banglaSum;
+                      const engTotal = student.engCont + student.engSum;
+                      const mathTotal = student.mathCont + student.mathSum;
+
+                      return (
+                        <tr key={student.id} className="border-b text-sm hover:bg-gray-50">
+                          <td className="p-3 font-bold text-gray-700">{student.roll}</td>
+                          <td className="p-3 text-left">
+                            <div className="font-semibold text-gray-800">{student.name}</div>
+                            <div className="text-xs text-gray-400">{student.studentId}</div>
+                          </td>
+                          <td className="p-3">
+                            <span className="bg-blue-50 text-blue-600 text-xs px-2 py-1 rounded border border-blue-200">
+                              {student.section}
+                            </span>
+                          </td>
+
+                          {/* বাংলা */}
+                          <td className="p-2 border">
+                            <input type="number" placeholder="0-50" className="w-16 p-1 border rounded text-center text-xs" onChange={(e) => handleInputChange(student.id, 'banglaCont', e.target.value)} />
+                          </td>
+                          <td className="p-2 border">
+                            <input type="number" placeholder="0-50" className="w-16 p-1 border rounded text-center text-xs" onChange={(e) => handleInputChange(student.id, 'banglaSum', e.target.value)} />
+                          </td>
+                          <td className="p-2 border font-bold text-gray-800">{banglaTotal}</td>
+
+                          {/* ইংরেজি */}
+                          <td className="p-2 border">
+                            <input type="number" placeholder="0-50" className="w-16 p-1 border rounded text-center text-xs" onChange={(e) => handleInputChange(student.id, 'engCont', e.target.value)} />
+                          </td>
+                          <td className="p-2 border">
+                            <input type="number" placeholder="0-50" className="w-16 p-1 border rounded text-center text-xs" onChange={(e) => handleInputChange(student.id, 'engSum', e.target.value)} />
+                          </td>
+                          <td className="p-2 border font-bold text-gray-800">{engTotal}</td>
+
+                          {/* গণিত */}
+                          <td className="p-2 border">
+                            <input type="number" placeholder="0-50" className="w-16 p-1 border rounded text-center text-xs" onChange={(e) => handleInputChange(student.id, 'mathCont', e.target.value)} />
+                          </td>
+                          <td className="p-2 border">
+                            <input type="number" placeholder="0-50" className="w-16 p-1 border rounded text-center text-xs" onChange={(e) => handleInputChange(student.id, 'mathSum', e.target.value)} />
+                          </td>
+                          <td className="p-2 border font-bold text-gray-800">{mathTotal}</td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+
+              {/* সেভ বাটন সেকশন */}
+              <div className="mt-8 flex justify-center items-center gap-4">
+                <button 
+                  onClick={handleSaveData} 
+                  className="flex items-center gap-2 bg-emerald-600 hover:bg-emerald-700 text-white font-medium px-6 py-3 rounded-xl shadow-lg transition"
+                >
+                  <Save className="w-5 h-5" />
+                  নম্বর সেভ করুন
+                </button>
+                <span className="text-xs text-gray-500 font-medium">পাশ মার্ক: ৪০% • ৩ জন</span>
+              </div>
+            </div>
+          )}
+
+          {activeTab === 'admit' && (
+            <div className="bg-white p-6 rounded-xl shadow text-center">
+              <h2 className="text-xl font-bold text-gray-800 mb-2">প্রবেশ পত্র ও সিট প্ল্যান জেনারেটর</h2>
+              <p className="text-gray-500 text-sm">এখান থেকে শিক্ষার্থীদের এডমিট কার্ড এবং সিট প্ল্যান প্রিন্ট করুন।</p>
+            </div>
+          )}
+
+          {activeTab === 'certificate' && (
+            <div className="bg-white p-6 rounded-xl shadow text-center">
+              <h2 className="text-xl font-bold text-gray-800 mb-2">সার্টিফিকেট প্রসেসিং</h2>
+              <p className="text-gray-500 text-sm">পরীক্ষার ফলাফল অনুযায়ী অটোমেটিক সার্টিফিকেট জেনারেট করুন।</p>
+            </div>
+          )}
+
+          {activeTab === 'notice' && (
+            <div className="bg-white p-6 rounded-xl shadow">
+              <h2 className="text-xl font-bold text-gray-800 mb-4">ডিজিটাল নোটিশ বোর্ড</h2>
+              <ul className="space-y-3">
+                <li className="p-3 bg-blue-50 border-l-4 border-blue-500 text-sm text-gray-700">১. আগামী ১০ অক্টোবর থেকে বার্ষিক পরীক্ষা শুরু হবে।</li>
+                <li className="p-3 bg-yellow-50 border-l-4 border-yellow-500 text-sm text-gray-700">২. মডেল টেস্টের ফলাফল আগামী রবিবার প্রকাশিত হবে।</li>
+              </ul>
+            </div>
+          )}
+
+          {activeTab === 'school_info' && (
+            <div className="bg-white p-6 rounded-xl shadow">
+              <h2 className="text-xl font-bold text-gray-800 mb-4">স্কুল প্রোফাইল তথ্য</h2>
+              <p className="text-sm text-gray-600">বিদ্যালয়ের নাম: কলাবাড়িয়া সরকারি প্রাথমিক বিদ্যালয়</p>
+              <p className="text-sm text-gray-600 mt-1">ইআইআইএন (EIIN): 994090409201</p>
+            </div>
+          )}
+        </main>
+
+        {/* ফুটার (Footer) */}
+        <footer className="bg-[#0d131f] text-gray-400 px-8 py-3 text-xs flex justify-between items-center border-t border-gray-800">
+          <div>© 2026 GPS EXAM MANAGMENT সিস্টেম</div>
+          <div className="flex items-center gap-1 text-emerald-400">
+            <span>Powered by Netlify / Vercel</span>
+          </div>
+        </footer>
+      </div>
+    </div>
+  );
+}

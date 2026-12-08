@@ -1,0 +1,208 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function appCheckPassed() {
+      return request.app != null && request.app.token.valid == true;
+    }
+
+    function signedIn() {
+      return appCheckPassed() && request.auth != null;
+    }
+
+    function isSuperAdmin() {
+      return signedIn() && request.auth.token.superAdmin == true;
+    }
+
+    function memberPath(slug, uid) {
+      return /databases/$(database)/documents/tenants/$(slug)/members/$(uid);
+    }
+
+    function tenantPath(slug) {
+      return /databases/$(database)/documents/tenants/$(slug);
+    }
+
+    function tenantRequestPath(slug) {
+      return /databases/$(database)/documents/tenantRequests/$(slug);
+    }
+
+    function isSubscriptionActive(slug) {
+      return exists(tenantPath(slug))
+        && get(tenantPath(slug)).data.subscriptionStatus == 'active'
+        && get(tenantPath(slug)).data.subscriptionEndsAt is timestamp
+        && get(tenantPath(slug)).data.subscriptionEndsAt > request.time;
+    }
+
+    function isMember(slug) {
+      return signedIn()
+        && isSubscriptionActive(slug)
+        && exists(memberPath(slug, request.auth.uid));
+    }
+
+    function firstTenantAdminAfter(slug) {
+      return signedIn()
+        && existsAfter(tenantPath(slug))
+        && existsAfter(memberPath(slug, getAfter(tenantPath(slug)).data.ownerUid))
+        && getAfter(memberPath(slug, getAfter(tenantPath(slug)).data.ownerUid)).data.role == 'admin'
+        && (
+          getAfter(tenantPath(slug)).data.ownerUid == request.auth.uid
+          || isSuperAdmin()
+        );
+    }
+
+    function isTenantAdmin(slug) {
+      return isMember(slug) && get(memberPath(slug, request.auth.uid)).data.role == 'admin';
+    }
+
+    match /tenantRequests/{slug} {
+      allow get: if isSuperAdmin()
+        || (signedIn() && resource.data.ownerUid == request.auth.uid);
+      allow list: if isSuperAdmin();
+      allow create: if false;
+      allow update: if isSuperAdmin()
+        && (
+          (
+            resource.data.status == 'pending'
+            && request.resource.data.status in ['approved', 'rejected']
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+              'status', 'reviewedAt', 'subscriptionEndsOn', 'subscriptionEndsAt'
+            ])
+            && request.resource.data.reviewedAt is timestamp
+          )
+          || (
+            resource.data.status == 'approved'
+            && request.resource.data.status == 'approved'
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+              'reviewedAt', 'subscriptionEndsOn', 'subscriptionEndsAt'
+            ])
+            && request.resource.data.reviewedAt is timestamp
+          )
+        )
+        && (
+          request.resource.data.status == 'rejected'
+          || (
+            request.resource.data.subscriptionEndsOn is string
+            && request.resource.data.subscriptionEndsOn.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+            && request.resource.data.subscriptionEndsAt is timestamp
+            && request.resource.data.subscriptionEndsAt > request.time
+          )
+        );
+      allow delete: if false;
+    }
+
+    match /tenants/{slug} {
+      allow get: if appCheckPassed();
+      allow list, update, delete: if false;
+      allow create: if isSuperAdmin()
+        && request.resource.data.keys().hasOnly([
+          'slug', 'name', 'ownerUid', 'createdAt', 'approvedAt',
+          'subscriptionStatus', 'subscriptionStartedAt', 'subscriptionEndsOn', 'subscriptionEndsAt'
+        ])
+        && request.resource.data.keys().hasAll([
+          'slug', 'name', 'ownerUid', 'createdAt', 'approvedAt',
+          'subscriptionStatus', 'subscriptionStartedAt', 'subscriptionEndsOn', 'subscriptionEndsAt'
+        ])
+        && request.resource.data.slug == slug
+        && existsAfter(tenantRequestPath(slug))
+        && getAfter(tenantRequestPath(slug)).data.status == 'approved'
+        && request.resource.data.ownerUid == getAfter(tenantRequestPath(slug)).data.ownerUid
+        && request.resource.data.name is string
+        && request.resource.data.name.size() > 0
+        && request.resource.data.approvedAt is timestamp
+        && request.resource.data.subscriptionStatus == 'active'
+        && request.resource.data.subscriptionStartedAt is timestamp
+        && request.resource.data.subscriptionEndsOn is string
+        && request.resource.data.subscriptionEndsOn.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+        && request.resource.data.subscriptionEndsAt is timestamp
+        && request.resource.data.subscriptionEndsAt > request.time
+        && request.resource.data.subscriptionEndsAt == getAfter(tenantRequestPath(slug)).data.subscriptionEndsAt;
+      allow update: if isSuperAdmin()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'subscriptionStatus', 'subscriptionEndsOn', 'subscriptionEndsAt'
+        ])
+        && request.resource.data.subscriptionStatus == 'active'
+        && request.resource.data.subscriptionEndsOn is string
+        && request.resource.data.subscriptionEndsOn.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+        && request.resource.data.subscriptionEndsAt is timestamp
+        && request.resource.data.subscriptionEndsAt > request.time;
+
+      match /members/{uid} {
+        allow get: if isSubscriptionActive(slug)
+          && (isTenantAdmin(slug) || (signedIn() && request.auth.uid == uid));
+        allow list: if isTenantAdmin(slug);
+        allow create: if signedIn()
+          && request.resource.data.uid == uid
+          && request.resource.data.keys().hasOnly(['uid', 'name', 'username', 'email', 'role', 'createdAt'])
+          && request.resource.data.keys().hasAll(['uid', 'name', 'username', 'role'])
+          && request.resource.data.name is string
+          && request.resource.data.username is string
+          && (
+            (
+              isSuperAdmin()
+              && request.resource.data.role == 'admin'
+              && existsAfter(tenantPath(slug))
+              && getAfter(tenantPath(slug)).data.ownerUid == uid
+            )
+            || (
+              isTenantAdmin(slug)
+              && uid != request.auth.uid
+              && request.resource.data.role == 'teacher'
+            )
+          );
+        allow update: if isTenantAdmin(slug)
+          && resource.data.role == 'teacher'
+          && request.resource.data.role == 'teacher'
+          && request.resource.data.uid == uid
+          && request.resource.data.keys().hasOnly(['uid', 'name', 'username', 'role', 'createdAt']);
+        allow delete: if isTenantAdmin(slug) && resource.data.role == 'teacher';
+      }
+
+      match /{collectionName}/{documentId} {
+        allow read: if isMember(slug)
+          && collectionName in [
+            'settings',
+            'students',
+            'staff',
+            'exams',
+            'fees',
+            'feeStructures',
+            'notices',
+            'homework',
+            'promotions',
+            'attendance',
+            'childSurveys'
+          ];
+        allow create: if collectionName in [
+            'settings',
+            'students',
+            'staff',
+            'exams',
+            'fees',
+            'feeStructures',
+            'notices',
+            'homework',
+            'promotions',
+            'attendance',
+            'childSurveys'
+          ]
+          && (
+            isMember(slug)
+            || (collectionName == 'settings' && documentId == 'app' && firstTenantAdminAfter(slug))
+          );
+        allow update, delete: if isMember(slug)
+          && collectionName in [
+            'settings',
+            'students',
+            'staff',
+            'exams',
+            'fees',
+            'feeStructures',
+            'notices',
+            'homework',
+            'promotions',
+            'attendance',
+            'childSurveys'
+          ];
+      }
+    }
+  }
+}

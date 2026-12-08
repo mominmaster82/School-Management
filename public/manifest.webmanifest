@@ -1,0 +1,18 @@
+{
+  "name": "বিদ্যালয় ব্যবস্থাপনা",
+  "short_name": "বিদ্যালয়",
+  "description": "প্রাথমিক বিদ্যালয়ের স্থানীয় ও অনলাইন ব্যবস্থাপনা",
+  "lang": "bn",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#f3f6f4",
+  "theme_color": "#123b35",
+  "icons": [
+    {
+      "src": "/school-icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
